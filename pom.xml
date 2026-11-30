@@ -75,7 +75,7 @@
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
     <!-- Reproducible builds: the time stored in every jar and zip entry, so that two builds make the same bytes. -->
-    <project.build.outputTimestamp>2026-11-27T18:01:03Z</project.build.outputTimestamp>
+    <project.build.outputTimestamp>2026-11-25T16:15:50Z</project.build.outputTimestamp>
 
     <junit.version>5.11.4</junit.version>
     <assertj.version>3.27.3</assertj.version>
@@ -259,6 +259,14 @@
         <plugin>
           <artifactId>maven-install-plugin</artifactId>
           <version>3.1.3</version>
+        </plugin>
+        <!-- MojoHaus, Apache License 2.0. Fixed so that "versions:set" (release.yml, the dry run in build.yml,
+             scripts/check-reproducible.sh) does not pick up whatever is newest at the moment of the run, in the
+             job that holds the signing key (kickoff 20 review). -->
+        <plugin>
+          <groupId>org.codehaus.mojo</groupId>
+          <artifactId>versions-maven-plugin</artifactId>
+          <version>2.25.3</version>
         </plugin>
       </plugins>
     </pluginManagement>

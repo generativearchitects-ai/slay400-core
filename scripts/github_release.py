@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Finds or creates the GitHub Release for a tag, and attaches files to it, replacing any file of the same name
 (kickoff 20, point 4, decision 155): a release made by hand in GitHub's page before the workflow ran gets its
-files too, and the workflow never creates a second one. Never changes whether an existing release is a draft,
-a pre-release or the latest; only a release this script creates is marked a pre-release, from --prerelease.
+files too, and the workflow never creates a second one -- including on a re-run after a previous call failed
+partway through, since the release it already made is found the same way. Never changes whether an existing
+release is a draft, a pre-release or the latest; only a release this script creates is marked a pre-release,
+from --prerelease. Finding a release lists every one of the repository (paged) and matches by tag_name, rather
+than GET releases/tags/{tag}, which GitHub answers 404 for a draft -- the one shape this script must find.
 
 Usage: github_release.py --repo OWNER/NAME --tag TAG [--prerelease] FILE [FILE ...]
 
@@ -50,14 +53,29 @@ def _request(url: str, method: str = "GET", data: bytes | None = None, headers: 
         return error.code, (json.loads(body) if body else None)
 
 
+def list_releases(repo: str) -> list[dict]:
+    """Every release of repo, drafts included, across every page."""
+    releases = []
+    page = 1
+    while True:
+        status, body = _request(f"{API}/repos/{repo}/releases?per_page=100&page={page}")
+        if status != 200:
+            raise ReleaseError(f"GET releases (page {page}) answered {status}: {body}")
+        if not body:
+            return releases
+        releases.extend(body)
+        page += 1
+
+
 def find_release(repo: str, tag: str) -> dict | None:
-    """The release for tag, or None if there is none yet."""
-    status, body = _request(f"{API}/repos/{repo}/releases/tags/{tag}")
-    if status == 404:
-        return None
-    if status != 200:
-        raise ReleaseError(f"GET releases/tags/{tag} answered {status}: {body}")
-    return body
+    """The release for tag, or None if there is none yet. Lists every release instead of using GET
+    releases/tags/{tag}: that one only finds a *published* release (GitHub answers 404 for it when the release
+    is a draft), which would make this script create a second release next to a draft prepared by hand, or on a
+    re-run after a previous call failed partway through uploading (kickoff 20 review)."""
+    matches = [release for release in list_releases(repo) if release.get("tag_name") == tag]
+    if len(matches) > 1:
+        raise ReleaseError(f"more than one release has the tag {tag!r}: ids {[r['id'] for r in matches]}")
+    return matches[0] if matches else None
 
 
 def create_release(repo: str, tag: str, prerelease: bool) -> dict:

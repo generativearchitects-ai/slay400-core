@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Tests of github_release.py against a local stand-in for the GitHub API: no release; a draft; a published
-pre-release; a release that already has one of the files (kickoff 20, point 4). Neither the real GitHub API nor
-the real network is reached: both SLAY400_GITHUB_API and SLAY400_GITHUB_UPLOADS point at the stand-in.
+pre-release; a release that already has one of the files; a re-run after a previous call already found or made
+one (kickoff 20, point 4, and its review). Neither the real GitHub API nor the real network is reached: both
+SLAY400_GITHUB_API and SLAY400_GITHUB_UPLOADS point at the stand-in.
 
 Needs Python 3 and nothing else. Run with: python3 -m unittest discover -s scripts"""
 import json
@@ -9,6 +10,8 @@ import os
 import tempfile
 import threading
 import unittest
+import urllib.error
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -61,11 +64,26 @@ class _Handler(BaseHTTPRequestHandler):
             self.wfile.write(data)
 
     def do_GET(self):
+        path, _, query = self.path.partition("?")
         prefix = f"/repos/{REPO}/releases/tags/"
-        if self.path.startswith(prefix):
-            tag = self.path[len(prefix):]
+        if path.startswith(prefix):
+            tag = path[len(prefix):]
             release = self.server.releases.get(tag)
-            self._json(200, release) if release else self._json(404, {"message": "Not Found"})
+            # The real endpoint answers 404 for a draft's tag -- the exact reason find_release() does not use it.
+            if release is None or release["draft"]:
+                self._json(404, {"message": "Not Found"})
+            else:
+                self._json(200, release)
+            return
+        if path == f"/repos/{REPO}/releases":
+            params = dict(p.split("=", 1) for p in query.split("&") if "=" in p)
+            page = int(params.get("page", "1"))
+            # A small, fixed page size, regardless of the per_page asked for: enough to exercise pagination with a
+            # handful of fixture releases, without needing to create a hundred of them to prove the loop works.
+            page_size = 2
+            all_releases = list(self.server.releases.values())
+            start = (page - 1) * page_size
+            self._json(200, all_releases[start:start + page_size])
             return
         self._json(404, {"message": "Not Found"})
 
@@ -199,6 +217,38 @@ class GithubReleaseTest(unittest.TestCase):
         self.assertEqual(["slay400-0.1.0.tar.gz", "slay400-0.1.0.zip"], self.asset_names("v0.1.0"))
         new_asset_id = next(a["id"] for a in self.server.releases["v0.1.0"]["assets"] if a["name"] == "slay400-0.1.0.tar.gz")
         self.assertEqual(b"new tar.gz content", self.server.asset_bytes[new_asset_id])
+
+    # ---- a re-run after a previous call already found or made a release (kickoff 20 review)
+
+    def test_a_rerun_after_creating_a_release_finds_it_instead_of_making_a_second_one(self):
+        first_release, first_created = gr.find_or_create(REPO, "v0.1.0", prerelease=False)
+        gr.attach(REPO, first_release, [self.file_a])
+        second_release, second_created = gr.find_or_create(REPO, "v0.1.0", prerelease=False)
+        gr.attach(REPO, second_release, [self.file_b])
+        self.assertTrue(first_created)
+        self.assertFalse(second_created)
+        self.assertEqual(first_release["id"], second_release["id"])
+        self.assertEqual(1, sum(1 for r in self.server.releases.values() if r["tag_name"] == "v0.1.0"))
+        self.assertEqual(["slay400-0.1.0.tar.gz", "slay400-0.1.0.zip"], self.asset_names("v0.1.0"))
+
+    def test_the_stand_ins_tag_address_endpoint_refuses_a_draft_like_real_github(self):
+        # Documents exactly why find_release() lists releases instead of using this endpoint: GitHub answers 404
+        # for a draft's own tag, even though the release exists.
+        self.server.add_release("v0.1.0", draft=True)
+        request = urllib.request.Request(f"{self.server.base_url}/repos/{REPO}/releases/tags/v0.1.0",
+                                          headers={"Authorization": "Bearer test-token"})
+        with self.assertRaises(urllib.error.HTTPError) as ctx:
+            urllib.request.urlopen(request)
+        self.assertEqual(404, ctx.exception.code)
+
+    def test_find_release_works_across_multiple_pages(self):
+        # The stand-in pages at 2 releases per call regardless of per_page, so 3 releases already exercise it.
+        self.server.add_release("v0.0.1", draft=False)
+        self.server.add_release("v0.0.2", draft=False)
+        target = self.server.add_release("v0.1.0", draft=True)
+        found = gr.find_release(REPO, "v0.1.0")
+        self.assertIsNotNone(found)
+        self.assertEqual(target["id"], found["id"])
 
     # ---- the command line
 

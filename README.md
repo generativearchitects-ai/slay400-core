@@ -83,22 +83,29 @@ nothing is ever set by hand before or after one. To release:
 
 1. **Name the version once**, by either path:
    - push a tag: `git tag v0.1.0 && git push origin v0.1.0` (on a commit already in `main`); or
-   - use GitHub's "Draft a new release" page: fill in the tag (`v0.1.0`) and publish it, as a draft or not, before or
-     after the workflow runs -- either order works.
-2. Pushing the tag (or GitHub creating it for the release above) starts the `release` workflow, in the protected
-   environment `release`. It checks that the tag can be released (`scripts/check_release_tag.py`: the tag's form, that
-   its commit is in `main`, that its line matches the snapshot's, that every module agrees, that no other tag or
-   version on Central already has this name), sets that version with `versions:set` in its own checkout only, builds,
-   signs and uploads the release for validation, then attaches the distribution archives to the GitHub Release of the
-   tag -- the one made in step 1, if there is one, or a new draft otherwise.
+   - use GitHub's "Draft a new release" page and **publish** it with the tag `v0.1.0` -- publishing is what creates
+     the tag and starts the workflow; saving it as a draft does not create a tag, so the workflow never starts from
+     that alone. A draft prepared this way, saved but not published, is picked up once a tag of that same name
+     exists, from either path.
+   Prefer pushing the tag directly: a release published by hand has no archives until the workflow finishes
+   attaching them, so `install.sh` / `install.ps1` with no version fail in that window if it would otherwise be the
+   latest release. Pushing the tag alone has no such window -- nothing resolves as "latest" until the owner publishes
+   afterwards, in step 4.
+2. Pushing the tag (or GitHub creating it when the release above is published) starts the `release` workflow, in the
+   protected environment `release`. It checks that the tag can be released (`scripts/check_release_tag.py`: the tag's
+   form, that its commit is in `main`, that its line matches the snapshot's, that every module agrees, that no other
+   tag or version on Central already has this name), sets that version with `versions:set` in its own checkout only,
+   builds, signs and uploads the release for validation, then attaches the distribution archives to the GitHub
+   Release of the tag -- the one made in step 1, if there is one, or a new draft otherwise.
 3. **If the check in step 2 fails**, nothing was built or uploaded: read the message, fix what it names (most often,
    `main` is still on the line of an earlier release -- see step 5) and push a new tag.
 4. **Once the workflow succeeds**, open the deployment it made in the Central Portal, review it, and publish it there
    by hand; do the same for the GitHub Release (publish the draft, or leave it as a pre-release for a version with a
    pre-release part).
 5. **Afterwards, if this was the last release of its line**, move `main` to the next snapshot with an ordinary pull
-   request: `./mvnw versions:set -DnewVersion=<next>-SNAPSHOT -DprocessAllModules=true -DgenerateBackupPoms=false`.
-   `main` must always carry a snapshot, or the next release's tag has no line to belong to.
+   request: `./mvnw versions:set -DnewVersion=<next>-SNAPSHOT -DprocessAllModules=true -DgenerateBackupPoms=false
+   -DupdateBuildOutputTimestamp=false`. `main` must always carry a snapshot, or the next release's tag has no line to
+   belong to.
 
 Everything that can be checked without the accounts is checked in every build (`build` workflow), from an invented
 version of the snapshot's own line (for example `0.1.0-ci.1`): the `release` profile stages all modules without signing
@@ -108,7 +115,7 @@ project in `consumer-check/` is built against the staged files the way the gatew
 from a tag by hand, the same way the `release` workflow does (one line, not committed):
 
 ```
-./mvnw versions:set -DnewVersion=0.1.0 -DprocessAllModules=true -DgenerateBackupPoms=false && ./mvnw install -DskipTests
+./mvnw versions:set -DnewVersion=0.1.0 -DprocessAllModules=true -DgenerateBackupPoms=false -DupdateBuildOutputTimestamp=false && ./mvnw install -DskipTests
 ./mvnw -Prelease -Dgpg.skip=true -DskipUpload=true -DskipTests clean deploy
 python3 scripts/check_staged_artifacts.py target/central-staging   # target/central-deferred instead, for a snapshot version
 scripts/check-reproducible.sh 0.1.0   # with no argument, checks whatever version is already checked in

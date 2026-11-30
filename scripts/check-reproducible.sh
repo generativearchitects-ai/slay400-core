@@ -22,7 +22,7 @@ if [ -n "$VERSION" ]; then
   # on failure too, since this runs in a trap.
   trap './mvnw -q versions:revert || true; rm -rf "$work"' EXIT
   echo "Setting the version to $VERSION for this check (put back when this script exits)..."
-  ./mvnw -B -q versions:set -DnewVersion="$VERSION" -DprocessAllModules=true
+  ./mvnw -B -q versions:set -DnewVersion="$VERSION" -DprocessAllModules=true -DupdateBuildOutputTimestamp=false
 else
   trap 'rm -rf "$work"' EXIT
 fi

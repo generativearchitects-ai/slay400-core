@@ -81,8 +81,11 @@ jobs:
 
       # The one place the release version is set (kickoff 20, decision 155): every module, pcml-bom included, in this
       # checkout only. Nothing is committed or pushed; main keeps its snapshot version throughout.
+      # -DupdateBuildOutputTimestamp=false: versions:set otherwise rewrites project.build.outputTimestamp to the
+      # moment of this run, which would make the released files unreproducible from the tag (kickoff 12; kickoff
+      # 20 review) -- the one property this plugin is not asked to touch.
       - name: Set the version from the tag
-        run: ./mvnw -B versions:set -DnewVersion="${GITHUB_REF_NAME#v}" -DprocessAllModules=true -DgenerateBackupPoms=false
+        run: ./mvnw -B versions:set -DnewVersion="${GITHUB_REF_NAME#v}" -DprocessAllModules=true -DgenerateBackupPoms=false -DupdateBuildOutputTimestamp=false
 
       # The whole build with its tests, as for any commit. It also makes the test jars that some modules share, which the
       # release profile leaves out of what is published.
