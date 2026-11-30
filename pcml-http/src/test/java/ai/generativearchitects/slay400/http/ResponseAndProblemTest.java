@@ -171,6 +171,12 @@ class ResponseAndProblemTest {
         assertThat(text(ProblemDetails.of(404, "Not found", "No such route"))).isEqualTo("{\"type\":\"https://slay400.dev/problems/not-found\",\"title\":\"Not found\",\"status\":404,\"detail\":\"No such route\"}");
         assertThat(text(ProblemDetails.of(418, "Teapot", ""))).isEqualTo("{\"type\":\"about:blank\",\"title\":\"Teapot\",\"status\":418}");
         assertThat(text(ProblemDetails.of(ProblemKind.TIMEOUT, "Slow"))).isEqualTo("{\"type\":\"https://slay400.dev/problems/program-timeout\",\"title\":\"The program did not answer in time\",\"status\":504,\"detail\":\"Slow\"}");
+        assertThat(text(ProblemDetails.of(ProblemKind.BODY_TOO_LARGE, "Too big"))).isEqualTo(
+                "{\"type\":\"https://slay400.dev/problems/body-too-large\",\"title\":\"The request body is too large\",\"status\":413,\"detail\":\"Too big\"}");
+        assertThat(text(ProblemDetails.of(ProblemKind.URI_TOO_LONG, "Too long"))).isEqualTo(
+                "{\"type\":\"https://slay400.dev/problems/uri-too-long\",\"title\":\"The request address is too long\",\"status\":414,\"detail\":\"Too long\"}");
+        assertThat(text(ProblemDetails.of(ProblemKind.HEADERS_TOO_LARGE, "Too many"))).isEqualTo(
+                "{\"type\":\"https://slay400.dev/problems/headers-too-large\",\"title\":\"The request header fields are too large\",\"status\":431,\"detail\":\"Too many\"}");
         assertThat(text(ProblemDetails.of(ProblemKind.NOT_FOUND, " "))).doesNotContain("detail");
         for (int status : new int[] {399, 600, 0, -1}) {
             assertThatThrownBy(() -> ProblemDetails.of(status, "t", "d")).isInstanceOf(IllegalArgumentException.class);
@@ -180,12 +186,17 @@ class ResponseAndProblemTest {
         assertThatThrownBy(() -> ProblemDetails.of(400, null, "d")).isInstanceOf(NullPointerException.class).hasMessage("title");
         assertThatThrownBy(() -> ProblemDetails.of(400, "t", null)).isInstanceOf(NullPointerException.class).hasMessage("detail");
         assertThatThrownBy(() -> ProblemDetails.of(null, "d")).isInstanceOf(NullPointerException.class).hasMessage("kind");
-        assertThat(java.util.Arrays.stream(ProblemKind.values()).map(ProblemKind::status)).containsExactly(400, 401, 403, 404, 405, 422, 500, 502, 503, 504);
+        assertThat(java.util.Arrays.stream(ProblemKind.values()).map(ProblemKind::status)).containsExactly(400, 401, 403, 404, 405, 413, 414, 422, 431, 500, 502, 503, 504);
+        assertThat(java.util.Arrays.stream(ProblemKind.values()).map(ProblemKind::status)).doesNotHaveDuplicates();
         assertThat(java.util.Arrays.stream(ProblemKind.values()).map(ProblemKind::type)).doesNotHaveDuplicates().allSatisfy(t -> assertThat(t).startsWith(ProblemDetails.TYPE_BASE));
+        assertThat(java.util.Arrays.stream(ProblemKind.values()).map(ProblemKind::type)).doesNotHaveDuplicates();
         assertThat(java.util.Arrays.stream(ProblemKind.values()).map(ProblemKind::title)).doesNotHaveDuplicates().allSatisfy(t -> assertThat(t).isNotBlank());
         for (ProblemKind kind : ProblemKind.values()) {
             assertThat(ProblemKind.forStatus(kind.status())).contains(kind);
         }
+        assertThat(ProblemKind.forStatus(413)).contains(ProblemKind.BODY_TOO_LARGE);
+        assertThat(ProblemKind.forStatus(414)).contains(ProblemKind.URI_TOO_LONG);
+        assertThat(ProblemKind.forStatus(431)).contains(ProblemKind.HEADERS_TOO_LARGE);
         assertThat(ProblemKind.forStatus(418)).isEmpty();
         assertThat(ProblemDetails.CONTENT_TYPE).isEqualTo("application/problem+json");
     }
