@@ -18,8 +18,17 @@ public enum ProblemKind {
     NOT_FOUND(404, "not-found", "Not found"),
     /** The route exists, but not for this method. */
     METHOD_NOT_ALLOWED(405, "method-not-allowed", "Method not allowed"),
+    /** The request body is larger than a front end allows. A front end answers this before the request reaches the
+     *  pipeline here, so no body is read; the detail never repeats how large it was or the limit. */
+    BODY_TOO_LARGE(413, "body-too-large", "The request body is too large"),
+    /** The request line (method and address) is longer than a front end allows. Answered before the request reaches
+     *  the pipeline here; the detail never repeats the address or the limit. */
+    URI_TOO_LONG(414, "uri-too-long", "The request address is too long"),
     /** The program reported an error through the declared convention; the status is the one the error mapping gives. */
     PROGRAM_ERROR(422, "program-error", "The program reported an error"),
+    /** The request's header fields are larger than a front end allows. Answered before the request reaches the
+     *  pipeline here; the detail never repeats a header's name, value or the limit. */
+    HEADERS_TOO_LARGE(431, "headers-too-large", "The request header fields are too large"),
     /** Something failed inside the gateway. */
     INTERNAL_ERROR(500, "internal-error", "Internal server error"),
     /** The program call failed, or IBM i returned an escape message. */
