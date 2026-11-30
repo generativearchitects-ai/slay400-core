@@ -189,10 +189,14 @@ class ResponseAndProblemTest {
         assertThat(java.util.Arrays.stream(ProblemKind.values()).map(ProblemKind::status)).containsExactly(400, 401, 403, 404, 405, 413, 414, 422, 431, 500, 502, 503, 504);
         assertThat(java.util.Arrays.stream(ProblemKind.values()).map(ProblemKind::status)).doesNotHaveDuplicates();
         assertThat(java.util.Arrays.stream(ProblemKind.values()).map(ProblemKind::type)).doesNotHaveDuplicates().allSatisfy(t -> assertThat(t).startsWith(ProblemDetails.TYPE_BASE));
+        assertThat(java.util.Arrays.stream(ProblemKind.values()).map(ProblemKind::type)).doesNotHaveDuplicates();
         assertThat(java.util.Arrays.stream(ProblemKind.values()).map(ProblemKind::title)).doesNotHaveDuplicates().allSatisfy(t -> assertThat(t).isNotBlank());
         for (ProblemKind kind : ProblemKind.values()) {
             assertThat(ProblemKind.forStatus(kind.status())).contains(kind);
         }
+        assertThat(ProblemKind.forStatus(413)).contains(ProblemKind.BODY_TOO_LARGE);
+        assertThat(ProblemKind.forStatus(414)).contains(ProblemKind.URI_TOO_LONG);
+        assertThat(ProblemKind.forStatus(431)).contains(ProblemKind.HEADERS_TOO_LARGE);
         assertThat(ProblemKind.forStatus(418)).isEmpty();
         assertThat(ProblemDetails.CONTENT_TYPE).isEqualTo("application/problem+json");
     }
