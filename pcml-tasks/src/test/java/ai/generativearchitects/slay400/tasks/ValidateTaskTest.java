@@ -57,8 +57,11 @@ class ValidateTaskTest {
         assertThat(tasks.shown(dir.resolve("a/b.txt"))).isEqualTo("a/b.txt");
         assertThat(tasks.shown(dir.resolve("a/../a/./b.txt"))).isEqualTo("a/b.txt");
         assertThat(tasks.shown(dir)).isEqualTo("."); // the base folder itself, never an absolute path (C211)
-        assertThat(tasks.shown(dir.getParent().resolve("elsewhere/c.txt"))).isEqualTo(dir.getParent().resolve("elsewhere/c.txt").toString());
-        assertThat(tasks.shown(dir.resolve("a\u001bb"))).isEqualTo("a\\u001bb");
+        assertThat(tasks.shown(dir.getParent().resolve("elsewhere/c.txt"))).isEqualTo(dir.getParent().resolve("elsewhere/c.txt").toString().replace(java.io.File.separatorChar, '/'));
+        Path withControlCharacter = controlCharacterName(dir);
+        if (withControlCharacter != null) {
+            assertThat(tasks.shown(withControlCharacter)).isEqualTo("a\\u001bb");
+        }
         assertThat(new Tasks(dir.resolve("x/..")).shown(dir.resolve("y"))).isEqualTo("y");
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> tasks.bundle(dir, null)).isInstanceOf(NullPointerException.class).hasMessage("request");
     }
@@ -79,5 +82,14 @@ class ValidateTaskTest {
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> new TaskResult(List.of(), List.of()).has(null)).isInstanceOf(NullPointerException.class);
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> new TaskResult(null, List.of())).isInstanceOf(NullPointerException.class);
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> new TaskResult(List.of(), null)).isInstanceOf(NullPointerException.class);
+    }
+
+    /** A path whose name has a control character, or null on a system that does not allow one in a name (Windows). */
+    private static Path controlCharacterName(Path dir) {
+        try {
+            return dir.resolve("a\u001bb");
+        } catch (java.nio.file.InvalidPathException e) {
+            return null;
+        }
     }
 }

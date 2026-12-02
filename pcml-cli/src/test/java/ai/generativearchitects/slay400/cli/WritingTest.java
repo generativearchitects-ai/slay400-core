@@ -66,7 +66,11 @@ class WritingTest {
         Path target = Files.writeString(dir.resolve("a.yaml"), "mine");
         assertThat(Writing.createNew(target, "other".getBytes(java.nio.charset.StandardCharsets.UTF_8))).isFalse();
         assertThat(Files.readString(target)).isEqualTo("mine");
-        Files.createSymbolicLink(dir.resolve("link.yaml"), dir.resolve("nowhere.yaml"));
+        try {
+            Files.createSymbolicLink(dir.resolve("link.yaml"), dir.resolve("nowhere.yaml"));
+        } catch (UnsupportedOperationException | IOException e) {
+            org.junit.jupiter.api.Assumptions.abort("no symbolic links here");
+        }
         assertThat(Writing.createNew(dir.resolve("link.yaml"), new byte[0])).isFalse();
         assertThat(dir.resolve("nowhere.yaml")).doesNotExist();
         try (var files = Files.list(dir)) {
@@ -82,6 +86,7 @@ class WritingTest {
 
     @Test
     void aFileIsReplacedThroughATemporaryFileAndKeepsItsPermissions(@TempDir Path dir) throws IOException {
+        org.junit.jupiter.api.Assumptions.assumeTrue(java.nio.file.FileSystems.getDefault().supportedFileAttributeViews().contains("posix"), "no POSIX permissions here");
         Path target = Files.writeString(dir.resolve("a.yaml"), "old");
         Files.setPosixFilePermissions(target, java.nio.file.attribute.PosixFilePermissions.fromString("rw-r-----"));
         Writing.replace(target, "new".getBytes(java.nio.charset.StandardCharsets.UTF_8));

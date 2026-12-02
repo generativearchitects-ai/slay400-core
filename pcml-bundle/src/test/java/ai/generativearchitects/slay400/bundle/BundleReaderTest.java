@@ -103,7 +103,7 @@ class BundleReaderTest {
 
     private static List<String> names(Path dir) throws IOException {
         try (Stream<Path> files = Files.walk(dir)) {
-            return files.map(p -> dir.relativize(p).toString()).sorted().toList();
+            return files.map(p -> dir.relativize(p).toString().replace(java.io.File.separatorChar, '/')).sorted().toList();
         }
     }
 

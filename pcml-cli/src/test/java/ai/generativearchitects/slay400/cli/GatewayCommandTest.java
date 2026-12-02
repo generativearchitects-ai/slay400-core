@@ -137,7 +137,7 @@ class GatewayCommandTest {
         Files.writeString(bin.resolve("slay400-gateway.cmd"), "@echo off\r\necho out: %1 %2\r\nexit /b 7\r\n");
         Result result = Support.runOnPath(dir, bin.toString(), "gateway", "run", "check");
         assertThat(result.exit()).isEqualTo(7);
-        assertThat(result.out()).isEqualTo("out: run check\r\n");
+        assertThat(result.out()).isEqualTo("out: run check\n");
     }
 
     private static Path stubPosix(Path dir, String body) throws IOException {

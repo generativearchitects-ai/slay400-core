@@ -59,7 +59,7 @@ final class Support {
 
     static List<String> names(Path dir) {
         try (Stream<Path> files = Files.walk(dir)) {
-            return files.map(p -> dir.relativize(p).toString()).sorted().toList();
+            return files.map(p -> dir.relativize(p).toString().replace(java.io.File.separatorChar, '/')).sorted().toList();
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
