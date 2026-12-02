@@ -46,6 +46,9 @@ Requires Java 21. The Maven Wrapper is included, so no separate Maven install is
 ./mvnw verify
 ```
 
+The build and every test run on Linux, Windows and macOS on every change, so it passes on all three. No Git setting is needed:
+`.gitattributes` makes a checkout the same on every system, whatever `core.autocrlf` says.
+
 ## Use the artifacts
 
 Every module is published to Maven Central (decision 91), and `pcml-bom` sets all their versions at once. Import it, then name
