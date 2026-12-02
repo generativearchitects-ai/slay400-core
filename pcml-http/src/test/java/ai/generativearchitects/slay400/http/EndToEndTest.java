@@ -131,6 +131,8 @@ class EndToEndTest {
         golden("body-too-large", problem(ProblemDetails.of(ProblemKind.BODY_TOO_LARGE, "The request body is larger than the limit.")));
         golden("uri-too-long", problem(ProblemDetails.of(ProblemKind.URI_TOO_LONG, "The request address is longer than the limit.")));
         golden("headers-too-large", problem(ProblemDetails.of(ProblemKind.HEADERS_TOO_LARGE, "The request header fields are larger than the limit.")));
+        golden("response-too-large", problem(ProblemDetails.of(ProblemKind.RESPONSE_TOO_LARGE, "The response has more values than the API allows.")));
+        assertThat(ProblemKind.RESPONSE_TOO_LARGE.status()).isEqualTo(502);
         assertThat(ProblemKind.BODY_TOO_LARGE.status()).isEqualTo(413);
         assertThat(ProblemKind.URI_TOO_LONG.status()).isEqualTo(414);
         assertThat(ProblemKind.HEADERS_TOO_LARGE.status()).isEqualTo(431);

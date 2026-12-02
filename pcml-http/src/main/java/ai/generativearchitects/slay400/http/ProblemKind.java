@@ -5,6 +5,11 @@ import java.util.Optional;
 /**
  * The situations of section 5 of the gateway design, with the status, the {@code type} and the {@code title} that every front
  * end uses for them, so that they are worded the same way everywhere.
+ *
+ * <p>A status may have more than one kind. Exactly one kind of each status is its <em>default</em>: the one {@link #forStatus}
+ * returns, and the one that {@link ProblemDetails#of(int, String, String)} uses for a bare status. A kind is the default
+ * unless its constant says otherwise with the four-argument constructor ({@code false} as the last argument). A kind that is
+ * not the default is only produced by a runtime that knows the situation, through {@link ProblemDetails#of(ProblemKind, String)}.
  */
 public enum ProblemKind {
 
@@ -33,6 +38,10 @@ public enum ProblemKind {
     INTERNAL_ERROR(500, "internal-error", "Internal server error"),
     /** The program call failed, or IBM i returned an escape message. */
     PROGRAM_CALL_FAILED(502, "program-call-failed", "The program call failed"),
+    /** The program returned more values than the bundle's response limit allows (codec problem VAL104). Not the default of
+     *  502: a runtime picks it when the codec reports VAL104. The detail never holds a value of the response; naming the
+     *  limit is the runtime's choice. */
+    RESPONSE_TOO_LARGE(502, "response-too-large", "The program returned more data than the API allows", false),
     /** The connection pool is exhausted or IBM i is not reachable. */
     UNAVAILABLE(503, "service-unavailable", "Service unavailable"),
     /** The program call timed out. */
@@ -41,11 +50,22 @@ public enum ProblemKind {
     private final int status;
     private final String slug;
     private final String title;
+    private final boolean statusDefault;
 
     ProblemKind(int status, String slug, String title) {
+        this(status, slug, title, true);
+    }
+
+    ProblemKind(int status, String slug, String title, boolean statusDefault) {
         this.status = status;
         this.slug = slug;
         this.title = title;
+        this.statusDefault = statusDefault;
+    }
+
+    /** Whether this is the kind that {@link #forStatus} returns for its status. Exactly one kind of each status is. */
+    public boolean isStatusDefault() {
+        return statusDefault;
     }
 
     /** The HTTP status. */
@@ -63,10 +83,10 @@ public enum ProblemKind {
         return title;
     }
 
-    /** The kind that has this status, if the table has one. */
+    /** The default kind of this status, if the table has one. */
     public static Optional<ProblemKind> forStatus(int status) {
         for (ProblemKind kind : values()) {
-            if (kind.status == status) {
+            if (kind.status == status && kind.statusDefault) {
                 return Optional.of(kind);
             }
         }

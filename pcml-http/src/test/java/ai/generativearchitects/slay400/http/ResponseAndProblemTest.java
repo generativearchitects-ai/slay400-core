@@ -186,14 +186,28 @@ class ResponseAndProblemTest {
         assertThatThrownBy(() -> ProblemDetails.of(400, null, "d")).isInstanceOf(NullPointerException.class).hasMessage("title");
         assertThatThrownBy(() -> ProblemDetails.of(400, "t", null)).isInstanceOf(NullPointerException.class).hasMessage("detail");
         assertThatThrownBy(() -> ProblemDetails.of(null, "d")).isInstanceOf(NullPointerException.class).hasMessage("kind");
-        assertThat(java.util.Arrays.stream(ProblemKind.values()).map(ProblemKind::status)).containsExactly(400, 401, 403, 404, 405, 413, 414, 422, 431, 500, 502, 503, 504);
-        assertThat(java.util.Arrays.stream(ProblemKind.values()).map(ProblemKind::status)).doesNotHaveDuplicates();
+        assertThat(java.util.Arrays.stream(ProblemKind.values()).map(ProblemKind::status)).containsExactly(400, 401, 403, 404, 405, 413, 414, 422, 431, 500, 502, 502, 503, 504);
+        for (int status : java.util.Arrays.stream(ProblemKind.values()).mapToInt(ProblemKind::status).distinct().toArray()) {
+            assertThat(java.util.Arrays.stream(ProblemKind.values()).filter(k -> k.status() == status && k.isStatusDefault())).hasSize(1);
+        }
         assertThat(java.util.Arrays.stream(ProblemKind.values()).map(ProblemKind::type)).doesNotHaveDuplicates().allSatisfy(t -> assertThat(t).startsWith(ProblemDetails.TYPE_BASE));
         assertThat(java.util.Arrays.stream(ProblemKind.values()).map(ProblemKind::type)).doesNotHaveDuplicates();
         assertThat(java.util.Arrays.stream(ProblemKind.values()).map(ProblemKind::title)).doesNotHaveDuplicates().allSatisfy(t -> assertThat(t).isNotBlank());
         for (ProblemKind kind : ProblemKind.values()) {
-            assertThat(ProblemKind.forStatus(kind.status())).contains(kind);
+            assertThat(ProblemKind.forStatus(kind.status())).hasValueSatisfying(found -> {
+                assertThat(found.status()).isEqualTo(kind.status());
+                assertThat(found.isStatusDefault()).isTrue();
+            });
+            if (kind.isStatusDefault()) {
+                assertThat(ProblemKind.forStatus(kind.status())).contains(kind);
+            }
         }
+        assertThat(ProblemKind.forStatus(502)).contains(ProblemKind.PROGRAM_CALL_FAILED);
+        assertThat(ProblemKind.RESPONSE_TOO_LARGE.isStatusDefault()).isFalse();
+        assertThat(ProblemKind.RESPONSE_TOO_LARGE.status()).isEqualTo(502);
+        assertThat(text(ProblemDetails.of(502, "Bad", "d"))).contains("program-call-failed");
+        assertThat(text(ProblemDetails.of(ProblemKind.RESPONSE_TOO_LARGE, "Too much"))).isEqualTo(
+                "{\"type\":\"https://slay400.dev/problems/response-too-large\",\"title\":\"The program returned more data than the API allows\",\"status\":502,\"detail\":\"Too much\"}");
         assertThat(ProblemKind.forStatus(413)).contains(ProblemKind.BODY_TOO_LARGE);
         assertThat(ProblemKind.forStatus(414)).contains(ProblemKind.URI_TOO_LONG);
         assertThat(ProblemKind.forStatus(431)).contains(ProblemKind.HEADERS_TOO_LARGE);

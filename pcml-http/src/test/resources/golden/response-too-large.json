@@ -1,0 +1,2 @@
+502 application/problem+json
+{"type":"https://slay400.dev/problems/response-too-large","title":"The program returned more data than the API allows","status":502,"detail":"The response has more values than the API allows.","instance":"urn:slay400:request:req-0001","tenant":"acme","environment":"test","correlationId":"req-0001"}
