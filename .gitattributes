@@ -1,0 +1,24 @@
+# Line endings and binary files (kickoff 23, decision 161).
+#
+# Text is stored with line feed and checked out with line feed on every system, whatever core.autocrlf says: the tests
+# compare files with expected text, and a checkout with CRLF made them fail on Windows. Nobody has to set anything in Git.
+* text=auto eol=lf
+
+# Batch files need CRLF in the working tree (the stored content is line feed). The launcher's archive converts the file itself
+# (lineEnding dos in src/assembly/distribution.xml), so the archive does not depend on this.
+*.cmd text eol=crlf
+
+# The Maven wrapper script for Windows (after the rule above, which it overrides) is stored with CRLF and stays that way: no conversion in either direction.
+mvnw.cmd -text
+
+# Expected outputs of the documentation examples are compared with what the tools print: checked out exactly as stored.
+docs/examples/**/expected/** -text
+
+# Binary files: never converted. The two golden bundles are compared byte for byte.
+*.rpgapi binary
+*.zip binary
+*.jar binary
+*.gz binary
+*.png binary
+*.jpg binary
+*.ico binary
