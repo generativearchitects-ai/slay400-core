@@ -36,11 +36,11 @@ class ReportTest {
     }
 
     /**
-     * The "uri" the SARIF report gives for the absolute path outside the base. Where the root has a drive, the path begins
-     * with "C:", and {@link SarifReport#uri} treats a first segment with a colon as a scheme to be avoided: "./C%3A/...". The
-     * golden file has the form of a system without a drive.
+     * The "uri" the SARIF report gives for the absolute path outside the base: a {@code file:} URI where the root has a drive
+     * ({@code outsideUri} is tested on literal strings below), the path itself otherwise. The golden file has the form of a
+     * system without a drive.
      */
-    private static final String OUTSIDE_URI = DRIVE.isEmpty() ? "/elsewhere/old.rpgapi" : "./" + DRIVE.replace(":", "%3A") + "/elsewhere/old.rpgapi";
+    private static final String OUTSIDE_URI = DRIVE.isEmpty() ? "/elsewhere/old.rpgapi" : "file:///" + DRIVE + "/elsewhere/old.rpgapi";
 
     private static Diagnostic d(String code, Severity severity, String message, String file, int line, int column) {
         return new Diagnostic(code, severity, message, new SourceLocation(file, line, column));
@@ -297,6 +297,45 @@ class ReportTest {
         assertThat(((Map<String, Object>) absoluteUnder.get("artifactLocation"))).containsExactly(Map.entry("uri", "apis/ORDERS/api.yaml"), Map.entry("uriBaseId", "%SRCROOT%"));
         Map<String, Object> real = physical(results.get(4));
         assertThat((Map<String, Object>) real.get("region")).containsExactly(Map.entry("startLine", 12), Map.entry("startColumn", 5));
+    }
+
+    /** A location that is not relative to the base: the rule is on the text of the path, so these strings are the same on every system. */
+    @Test
+    void aPathOutsideTheBaseThatBeginsWithADriveIsAFileUriOnEverySystem() {
+        assertThat(SarifReport.outsideUri("C:/elsewhere/old.rpgapi")).isEqualTo("file:///C:/elsewhere/old.rpgapi");
+        assertThat(SarifReport.outsideUri("C:/a b/x")).isEqualTo("file:///C:/a%20b/x");
+        assertThat(SarifReport.outsideUri("C:\\a\\x")).isEqualTo("file:///C:/a/x");
+        assertThat(SarifReport.outsideUri("c:/x")).isEqualTo("file:///c:/x");
+        assertThat(SarifReport.outsideUri("Z:/x")).isEqualTo("file:///Z:/x");
+        assertThat(SarifReport.outsideUri("C:/")).isEqualTo("file:///C:/");
+        assertThat(SarifReport.outsideUri("C:\\")).isEqualTo("file:///C:/");
+        assertThat(SarifReport.outsideUri("C:/a:b/é")).isEqualTo("file:///C:/a%3Ab/%C3%A9");
+        assertThat(SarifReport.outsideUri("C:/a\\b/c")).isEqualTo("file:///C:/a/b/c");
+    }
+
+    @Test
+    void aPathOutsideTheBaseThatDoesNotBeginWithADriveIsWrittenAsBefore() {
+        assertThat(SarifReport.outsideUri("/elsewhere/old.rpgapi")).isEqualTo("/elsewhere/old.rpgapi");
+        assertThat(SarifReport.outsideUri("/C:/x")).isEqualTo("/C%3A/x");
+        assertThat(SarifReport.outsideUri("C:x/y")).isEqualTo("./C%3Ax/y");
+        assertThat(SarifReport.outsideUri("C:")).isEqualTo("./C%3A");
+        assertThat(SarifReport.outsideUri("1:/x")).isEqualTo("./1%3A/x");
+        assertThat(SarifReport.outsideUri("@:/x")).isEqualTo("./%40%3A/x");
+        assertThat(SarifReport.outsideUri("[:/x")).isEqualTo("./%5B%3A/x");
+        assertThat(SarifReport.outsideUri("`:/x")).isEqualTo("./%60%3A/x");
+        assertThat(SarifReport.outsideUri("{:/x")).isEqualTo("./%7B%3A/x");
+        assertThat(SarifReport.outsideUri("é:/x")).isEqualTo("./%C3%A9%3A/x");
+        assertThat(SarifReport.outsideUri("ab:/x")).isEqualTo("./ab%3A/x");
+        assertThat(SarifReport.outsideUri("plain/x")).isEqualTo("plain/x");
+    }
+
+    /** A location relative to the base keeps the rule of {@code uri}, {@code ./} included, whatever it looks like. */
+    @SuppressWarnings("unchecked")
+    @Test
+    void aLocationRelativeToTheBaseKeepsTheRuleOfUri() throws IOException {
+        Map<String, Object> run = ((List<Map<String, Object>>) json(SarifReport.render(new Report("c", BASE, List.of(d("OVL004", Severity.ERROR, "m", "C:x/y.yaml", 1, 1))))).get("runs")).get(0);
+        Map<String, Object> artifact = (Map<String, Object>) physical(((List<Map<String, Object>>) run.get("results")).get(0)).get("artifactLocation");
+        assertThat(artifact).containsExactly(Map.entry("uri", "./C%3Ax/y.yaml"), Map.entry("uriBaseId", "%SRCROOT%"));
     }
 
     @SuppressWarnings("unchecked")

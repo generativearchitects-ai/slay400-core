@@ -76,7 +76,7 @@ public final class SarifReport {
     private static Map<String, Object> location(Report report, Diagnostic d) {
         Map<String, Object> artifact = new LinkedHashMap<>();
         java.util.Optional<String> relative = report.relative(d.location().file());
-        artifact.put("uri", uri(relative.orElse(d.location().file())));
+        artifact.put("uri", relative.isPresent() ? uri(relative.get()) : outsideUri(d.location().file()));
         if (relative.isPresent()) {
             artifact.put("uriBaseId", SOURCE_ROOT);
         }
@@ -96,6 +96,30 @@ public final class SarifReport {
      * path whose first segment holds a colon begins with {@code ./}, so that it is not read as a scheme.
      */
     static String uri(String path) {
+        String encoded = encode(path);
+        String firstSegment = encoded.split("/", 2)[0];
+        return !encoded.startsWith("/") && firstSegment.contains("%3A") ? "./" + encoded : encoded;
+    }
+
+    /**
+     * The URI reference of a location that is not relative to the base. A path that begins with a drive (a letter, a colon and
+     * {@code /} or {@code \}) is written as a {@code file:} URI with {@code /} as separator, {@code file:///C:/elsewhere/x}: the
+     * colon of the drive is kept and the rest is encoded as {@link #uri}. The rule is on the text of the path, not on the system
+     * the tool runs on. Any other path is as {@link #uri} writes it.
+     */
+    static String outsideUri(String path) {
+        if (path.length() >= 3 && isAsciiLetter(path.charAt(0)) && path.charAt(1) == ':' && (path.charAt(2) == '/' || path.charAt(2) == '\\')) {
+            return "file:///" + path.charAt(0) + ":" + encode(path.substring(2).replace('\\', '/'));
+        }
+        return uri(path);
+    }
+
+    private static boolean isAsciiLetter(char c) {
+        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+    }
+
+    /** Everything but letters, digits and {@code - . _ ~ /} percent-encoded, as UTF-8. */
+    private static String encode(String path) {
         StringBuilder out = new StringBuilder();
         for (byte b : path.getBytes(java.nio.charset.StandardCharsets.UTF_8)) {
             char c = (char) (b & 0xFF);
@@ -105,8 +129,6 @@ public final class SarifReport {
                 out.append('%').append(String.format("%02X", b & 0xFF));
             }
         }
-        String encoded = out.toString();
-        String firstSegment = encoded.split("/", 2)[0];
-        return !encoded.startsWith("/") && firstSegment.contains("%3A") ? "./" + encoded : encoded;
+        return out.toString();
     }
 }

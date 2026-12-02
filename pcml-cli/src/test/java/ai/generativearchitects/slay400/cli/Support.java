@@ -78,7 +78,7 @@ final class Support {
     }
 
     /**
-     * What the tool printed, with the line ending of every line as a line feed. The console ends its lines as the system does
+     * What the tool printed, with the line ending of the system ({@code System.lineSeparator()}) replaced by a line feed, and nothing else. The console ends its lines as the system does
      * (decision 161, rule 3): the tests do not depend on it. Files are never passed through here: they are compared byte for byte.
      */
     static String console(ByteArrayOutputStream stream) {
@@ -87,7 +87,7 @@ final class Support {
 
     /** {@link #console(ByteArrayOutputStream)} for what a started process printed. */
     static String console(byte[] bytes) {
-        return new String(bytes, StandardCharsets.UTF_8).replace("\r\n", "\n");
+        return new String(bytes, StandardCharsets.UTF_8).replace(System.lineSeparator(), "\n");
     }
 
     /** Runs with {@code path} as the PATH {@code gateway} looks in, instead of the real one (kickoff 17). */
