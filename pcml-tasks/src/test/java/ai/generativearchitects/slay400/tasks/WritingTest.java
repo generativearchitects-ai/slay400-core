@@ -67,7 +67,11 @@ class WritingTest {
         Path target = Files.writeString(dir.resolve("a.yaml"), "mine");
         assertThat(Writing.createNew(target, "other".getBytes(StandardCharsets.UTF_8))).isFalse();
         assertThat(Files.readString(target)).isEqualTo("mine");
-        Files.createSymbolicLink(dir.resolve("link.yaml"), dir.resolve("nowhere.yaml"));
+        try {
+            Files.createSymbolicLink(dir.resolve("link.yaml"), dir.resolve("nowhere.yaml"));
+        } catch (UnsupportedOperationException | IOException e) {
+            org.junit.jupiter.api.Assumptions.abort("no symbolic links here");
+        }
         assertThat(Writing.createNew(dir.resolve("link.yaml"), new byte[0])).isFalse();
         assertThat(dir.resolve("nowhere.yaml")).doesNotExist();
         try (var files = Files.list(dir)) {
@@ -77,15 +81,23 @@ class WritingTest {
     }
 
     @Test
-    void aFileIsReplacedThroughATemporaryFileAndKeepsItsPermissions(@TempDir Path dir) throws IOException {
+    void aFileIsReplacedThroughATemporaryFileAndNoneRemains(@TempDir Path dir) throws IOException {
+        Path target = Files.writeString(dir.resolve("a.yaml"), "old");
+        Writing.replace(target, "new".getBytes(StandardCharsets.UTF_8));
+        assertThat(Files.readString(target)).isEqualTo("new");
+        try (var files = Files.list(dir)) {
+            assertThat(files.map(f -> f.getFileName().toString())).containsExactly("a.yaml");
+        }
+    }
+
+    @Test
+    void aReplacedFileKeepsItsPermissions(@TempDir Path dir) throws IOException {
+        org.junit.jupiter.api.Assumptions.assumeTrue(java.nio.file.FileSystems.getDefault().supportedFileAttributeViews().contains("posix"), "no POSIX permissions here");
         Path target = Files.writeString(dir.resolve("a.yaml"), "old");
         Files.setPosixFilePermissions(target, PosixFilePermissions.fromString("rw-r-----"));
         Writing.replace(target, "new".getBytes(StandardCharsets.UTF_8));
         assertThat(Files.readString(target)).isEqualTo("new");
         assertThat(Files.getPosixFilePermissions(target)).isEqualTo(PosixFilePermissions.fromString("rw-r-----"));
-        try (var files = Files.list(dir)) {
-            assertThat(files.map(f -> f.getFileName().toString())).containsExactly("a.yaml");
-        }
     }
 
     @Test

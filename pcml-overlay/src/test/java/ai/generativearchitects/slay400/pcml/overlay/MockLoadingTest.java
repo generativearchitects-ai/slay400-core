@@ -272,8 +272,20 @@ class MockLoadingTest {
     }
 
     @Test
-    void theIdIsTheOneTheLoaderDerivesAndTheExtensionIsYaml(@TempDir Path dir) {
-        RepositoryResult result = repo(dir, "cases: []\n").file("apis/ORD/mock/ordstatus.yml", "cases: []\n").file("apis/ORD/mock/ORDSTATUS.yaml", "cases: []\n")
+    void theExtensionIsYamlAndNotYml(@TempDir Path dir) {
+        RepositoryResult result = repo(dir, "cases: []\n").file("apis/ORD/mock/ordstatus.yml", "cases: []\n").load();
+        assertThat(result.diagnostics()).extracting(Diagnostic::code).containsExactly("MCK002");
+        assertThat(result.diagnostics()).extracting(d -> d.location().file()).containsExactly("apis/ORD/mock/ordstatus.yml");
+        assertThat(mock(result).orElseThrow().operationId()).isEqualTo("ordstatus");
+    }
+
+    /** Tests case in names, so it needs a file system that tells ORDSTATUS.yaml from ordstatus.yaml (macOS and Windows usually do not). */
+    @Test
+    void theIdIsTheOneTheLoaderDerivesAndTheExtensionIsYaml(@TempDir Path dir) throws IOException {
+        Files.writeString(dir.resolve("probe.txt"), "x");
+        org.junit.jupiter.api.Assumptions.assumeFalse(Files.exists(dir.resolve("PROBE.TXT")), "this file system ignores the case of names");
+        Files.createDirectories(dir.resolve("repo"));
+        RepositoryResult result = repo(dir.resolve("repo"), "cases: []\n").file("apis/ORD/mock/ordstatus.yml", "cases: []\n").file("apis/ORD/mock/ORDSTATUS.yaml", "cases: []\n")
                 .file("apis/ORD/mock/ordstatus.YAML", "cases: []\n").load();
         assertThat(result.diagnostics()).extracting(Diagnostic::code).containsExactly("MCK002", "MCK002", "MCK002");
         assertThat(result.diagnostics()).extracting(d -> d.location().file()).containsExactlyInAnyOrder("apis/ORD/mock/ordstatus.yml", "apis/ORD/mock/ORDSTATUS.yaml", "apis/ORD/mock/ordstatus.YAML");

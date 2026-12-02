@@ -23,7 +23,24 @@ import org.junit.jupiter.api.Test;
 /** The three formats: golden files, ordering, paths, hostile messages, and reading the JSON back. */
 class ReportTest {
 
-    private static final Path BASE = Path.of("/work/repo");
+    /**
+     * The drive of the file system's root, empty where there is none: the paths of these tests are absolute on every system
+     * ("/work/repo" is not absolute on Windows), and a path outside the base is shown as given, so it carries the drive.
+     */
+    private static final String DRIVE = Path.of("/").toAbsolutePath().getRoot().toString().replaceAll("[\\\\/]$", "");
+
+    private static final Path BASE = Path.of(abs("/work/repo"));
+
+    private static String abs(String path) {
+        return DRIVE + path;
+    }
+
+    /**
+     * The "uri" the SARIF report gives for the absolute path outside the base: a {@code file:} URI where the root has a drive
+     * ({@code outsideUri} is tested on literal strings below), the path itself otherwise. The golden file has the form of a
+     * system without a drive.
+     */
+    private static final String OUTSIDE_URI = DRIVE.isEmpty() ? "/elsewhere/old.rpgapi" : "file:///" + DRIVE + "/elsewhere/old.rpgapi";
 
     private static Diagnostic d(String code, Severity severity, String message, String file, int line, int column) {
         return new Diagnostic(code, severity, message, new SourceLocation(file, line, column));
@@ -35,8 +52,8 @@ class ReportTest {
                 d("OVL012", Severity.ERROR, "'route' must start with /", "apis/ORDERS/api.yaml", 12, 5),
                 d("OVL006", Severity.WARNING, "Operation orders has no error mapping", "apis/ORDERS/api.yaml", 1, 1),
                 d("OVL004", Severity.ERROR, "A message with \"quotes\" and a tab\there", "apis/ORDERS/api.yaml", 12, 5),
-                d("API003", Severity.INFO, "API orders: compatible (1 compatible), version 1.0.0 to 1.1.0", "/work/repo/apis/ORDERS/api.yaml", 1, 1),
-                d("BDL003", Severity.ERROR, "The bundle has no manifest.json", "/elsewhere/old.rpgapi", 1, 1),
+                d("API003", Severity.INFO, "API orders: compatible (1 compatible), version 1.0.0 to 1.1.0", abs("/work/repo/apis/ORDERS/api.yaml"), 1, 1),
+                d("BDL003", Severity.ERROR, "The bundle has no manifest.json", abs("/elsewhere/old.rpgapi"), 1, 1),
                 d("OVL010", Severity.ERROR, "Cannot read file as UTF-8 text", "apis/A B/api.yaml", 0, 0));
     }
 
@@ -45,7 +62,7 @@ class ReportTest {
     }
 
     private static void golden(String name, String actual) throws IOException {
-        String text = actual.replace(Tool.version(), "@VERSION@");
+        String text = actual.replace(Tool.version(), "@VERSION@").replace(OUTSIDE_URI, "/elsewhere/old.rpgapi").replace(DRIVE + "/elsewhere/", "/elsewhere/");
         if (Boolean.getBoolean("slay400.updateGolden")) {
             Path file = Path.of("src/test/resources/golden/" + name);
             Files.createDirectories(file.getParent());
@@ -68,7 +85,7 @@ class ReportTest {
             lines.add(TextReport.line(report, diagnostic));
         }
         assertThat(TextReport.render(report)).isEqualTo(String.join("\n", lines) + "\n" + TextReport.summary(report) + "\n");
-        assertThat(lines.get(0)).isEqualTo("/elsewhere/old.rpgapi:1:1: error BDL003: The bundle has no manifest.json");
+        assertThat(lines.get(0)).isEqualTo(abs("/elsewhere/old.rpgapi:1:1: error BDL003: The bundle has no manifest.json"));
         assertThat(lines).contains("apis/ORDERS/api.yaml:12:5: error OVL004: A message with \"quotes\" and a tab\\u0009here");
         assertThat(TextReport.summary(report)).isEqualTo("4 errors, 1 warning, 1 note");
     }
@@ -135,15 +152,15 @@ class ReportTest {
     @Test
     void aPathUnderTheBaseIsRelativeWithSlashesAndAnyOtherPathIsAsGiven() {
         Report report = report();
-        assertThat(report.display("/work/repo/apis/ORDERS/api.yaml")).isEqualTo("apis/ORDERS/api.yaml");
+        assertThat(report.display(abs("/work/repo/apis/ORDERS/api.yaml"))).isEqualTo("apis/ORDERS/api.yaml");
         assertThat(report.display("apis/ORDERS/api.yaml")).isEqualTo("apis/ORDERS/api.yaml");
-        assertThat(report.display("/elsewhere/old.rpgapi")).isEqualTo("/elsewhere/old.rpgapi");
-        assertThat(report.display("/work/repo")).isEqualTo("/work/repo");
-        assertThat(report.display("/work/repository/x")).isEqualTo("/work/repository/x");
-        assertThat(report.display("/work/repo/../repo/a/b")).isEqualTo("a/b");
+        assertThat(report.display(abs("/elsewhere/old.rpgapi"))).isEqualTo(abs("/elsewhere/old.rpgapi"));
+        assertThat(report.display(abs("/work/repo"))).isEqualTo(abs("/work/repo"));
+        assertThat(report.display(abs("/work/repository/x"))).isEqualTo(abs("/work/repository/x"));
+        assertThat(report.display(abs("/work/repo/../repo/a/b"))).isEqualTo("a/b");
         assertThat(report.display("gateway.yaml")).isEqualTo("gateway.yaml");
         assertThat(report.display("bad\0name")).isEqualTo("bad\0name");
-        assertThat(new Report("c", Path.of("/work/repo/."), List.of()).display("/work/repo/x/y")).isEqualTo("x/y");
+        assertThat(new Report("c", Path.of(abs("/work/repo/.")), List.of()).display(abs("/work/repo/x/y"))).isEqualTo("x/y");
     }
 
     @Test
@@ -159,7 +176,7 @@ class ReportTest {
     void theTextReportIsOneLinePerDiagnosticAndASummary() {
         List<String> lines = TextReport.render(report()).lines().toList();
         assertThat(lines).hasSize(7);
-        assertThat(lines.get(0)).isEqualTo("/elsewhere/old.rpgapi:1:1: error BDL003: The bundle has no manifest.json");
+        assertThat(lines.get(0)).isEqualTo(abs("/elsewhere/old.rpgapi:1:1: error BDL003: The bundle has no manifest.json"));
         assertThat(lines.get(6)).isEqualTo("4 errors, 1 warning, 1 note");
         assertThat(TextReport.render(report())).endsWith("note\n");
     }
@@ -216,7 +233,7 @@ class ReportTest {
         List<Map<String, Object>> diagnostics = (List<Map<String, Object>>) root.get("diagnostics");
         assertThat(diagnostics).hasSize(6);
         assertThat(diagnostics.get(0).keySet()).containsExactly("code", "severity", "message", "file", "line", "column");
-        assertThat(diagnostics.get(0)).containsEntry("code", "BDL003").containsEntry("severity", "error").containsEntry("file", "/elsewhere/old.rpgapi")
+        assertThat(diagnostics.get(0)).containsEntry("code", "BDL003").containsEntry("severity", "error").containsEntry("file", abs("/elsewhere/old.rpgapi"))
                 .containsEntry("line", 1).containsEntry("column", 1);
         assertThat(diagnostics).extracting(m -> m.get("severity")).containsExactly("error", "error", "note", "warning", "error", "error");
         assertThat(diagnostics.get(1)).containsEntry("line", 0).containsEntry("column", 0);
@@ -272,7 +289,7 @@ class ReportTest {
         Map<String, Object> run = ((List<Map<String, Object>>) json(SarifReport.render(report())).get("runs")).get(0);
         List<Map<String, Object>> results = (List<Map<String, Object>>) run.get("results");
         Map<String, Object> outside = physical(results.get(0));
-        assertThat(((Map<String, Object>) outside.get("artifactLocation"))).containsExactly(Map.entry("uri", "/elsewhere/old.rpgapi"));
+        assertThat(((Map<String, Object>) outside.get("artifactLocation"))).containsExactly(Map.entry("uri", OUTSIDE_URI));
         Map<String, Object> zero = physical(results.get(1));
         assertThat(((Map<String, Object>) zero.get("artifactLocation"))).containsExactly(Map.entry("uri", "apis/A%20B/api.yaml"), Map.entry("uriBaseId", "%SRCROOT%"));
         assertThat((Map<String, Object>) zero.get("region")).containsExactly(Map.entry("startLine", 1), Map.entry("startColumn", 1));
@@ -280,6 +297,45 @@ class ReportTest {
         assertThat(((Map<String, Object>) absoluteUnder.get("artifactLocation"))).containsExactly(Map.entry("uri", "apis/ORDERS/api.yaml"), Map.entry("uriBaseId", "%SRCROOT%"));
         Map<String, Object> real = physical(results.get(4));
         assertThat((Map<String, Object>) real.get("region")).containsExactly(Map.entry("startLine", 12), Map.entry("startColumn", 5));
+    }
+
+    /** A location that is not relative to the base: the rule is on the text of the path, so these strings are the same on every system. */
+    @Test
+    void aPathOutsideTheBaseThatBeginsWithADriveIsAFileUriOnEverySystem() {
+        assertThat(SarifReport.outsideUri("C:/elsewhere/old.rpgapi")).isEqualTo("file:///C:/elsewhere/old.rpgapi");
+        assertThat(SarifReport.outsideUri("C:/a b/x")).isEqualTo("file:///C:/a%20b/x");
+        assertThat(SarifReport.outsideUri("C:\\a\\x")).isEqualTo("file:///C:/a/x");
+        assertThat(SarifReport.outsideUri("c:/x")).isEqualTo("file:///c:/x");
+        assertThat(SarifReport.outsideUri("Z:/x")).isEqualTo("file:///Z:/x");
+        assertThat(SarifReport.outsideUri("C:/")).isEqualTo("file:///C:/");
+        assertThat(SarifReport.outsideUri("C:\\")).isEqualTo("file:///C:/");
+        assertThat(SarifReport.outsideUri("C:/a:b/é")).isEqualTo("file:///C:/a%3Ab/%C3%A9");
+        assertThat(SarifReport.outsideUri("C:/a\\b/c")).isEqualTo("file:///C:/a/b/c");
+    }
+
+    @Test
+    void aPathOutsideTheBaseThatDoesNotBeginWithADriveIsWrittenAsBefore() {
+        assertThat(SarifReport.outsideUri("/elsewhere/old.rpgapi")).isEqualTo("/elsewhere/old.rpgapi");
+        assertThat(SarifReport.outsideUri("/C:/x")).isEqualTo("/C%3A/x");
+        assertThat(SarifReport.outsideUri("C:x/y")).isEqualTo("./C%3Ax/y");
+        assertThat(SarifReport.outsideUri("C:")).isEqualTo("./C%3A");
+        assertThat(SarifReport.outsideUri("1:/x")).isEqualTo("./1%3A/x");
+        assertThat(SarifReport.outsideUri("@:/x")).isEqualTo("./%40%3A/x");
+        assertThat(SarifReport.outsideUri("[:/x")).isEqualTo("./%5B%3A/x");
+        assertThat(SarifReport.outsideUri("`:/x")).isEqualTo("./%60%3A/x");
+        assertThat(SarifReport.outsideUri("{:/x")).isEqualTo("./%7B%3A/x");
+        assertThat(SarifReport.outsideUri("é:/x")).isEqualTo("./%C3%A9%3A/x");
+        assertThat(SarifReport.outsideUri("ab:/x")).isEqualTo("./ab%3A/x");
+        assertThat(SarifReport.outsideUri("plain/x")).isEqualTo("plain/x");
+    }
+
+    /** A location relative to the base keeps the rule of {@code uri}, {@code ./} included, whatever it looks like. */
+    @SuppressWarnings("unchecked")
+    @Test
+    void aLocationRelativeToTheBaseKeepsTheRuleOfUri() throws IOException {
+        Map<String, Object> run = ((List<Map<String, Object>>) json(SarifReport.render(new Report("c", BASE, List.of(d("OVL004", Severity.ERROR, "m", "C:x/y.yaml", 1, 1))))).get("runs")).get(0);
+        Map<String, Object> artifact = (Map<String, Object>) physical(((List<Map<String, Object>>) run.get("results")).get(0)).get("artifactLocation");
+        assertThat(artifact).containsExactly(Map.entry("uri", "./C%3Ax/y.yaml"), Map.entry("uriBaseId", "%SRCROOT%"));
     }
 
     @SuppressWarnings("unchecked")

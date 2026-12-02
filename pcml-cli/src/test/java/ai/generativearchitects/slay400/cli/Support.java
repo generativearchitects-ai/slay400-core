@@ -74,7 +74,20 @@ final class Support {
         ByteArrayOutputStream err = new ByteArrayOutputStream();
         int exit = Cli.run(args, workingDirectory, in,
                 new PrintStream(out, true, StandardCharsets.UTF_8), new PrintStream(err, true, StandardCharsets.UTF_8));
-        return new Result(exit, out.toString(StandardCharsets.UTF_8), err.toString(StandardCharsets.UTF_8));
+        return new Result(exit, console(out), console(err));
+    }
+
+    /**
+     * What the tool printed, with the line ending of the system ({@code System.lineSeparator()}) replaced by a line feed, and nothing else. The console ends its lines as the system does
+     * (decision 161, rule 3): the tests do not depend on it. Files are never passed through here: they are compared byte for byte.
+     */
+    static String console(ByteArrayOutputStream stream) {
+        return console(stream.toByteArray());
+    }
+
+    /** {@link #console(ByteArrayOutputStream)} for what a started process printed. */
+    static String console(byte[] bytes) {
+        return new String(bytes, StandardCharsets.UTF_8).replace(System.lineSeparator(), "\n");
     }
 
     /** Runs with {@code path} as the PATH {@code gateway} looks in, instead of the real one (kickoff 17). */
@@ -88,7 +101,7 @@ final class Support {
         ByteArrayOutputStream err = new ByteArrayOutputStream();
         int exit = Cli.run(args, workingDirectory, new java.io.ByteArrayInputStream(input.getBytes(StandardCharsets.UTF_8)),
                 new PrintStream(out, true, StandardCharsets.UTF_8), new PrintStream(err, true, StandardCharsets.UTF_8), path);
-        return new Result(exit, out.toString(StandardCharsets.UTF_8), err.toString(StandardCharsets.UTF_8));
+        return new Result(exit, console(out), console(err));
     }
 
     /** A copy of a fixture repository on the real file system. */
@@ -137,7 +150,7 @@ final class Support {
 
     static java.util.List<String> names(Path dir) {
         try (Stream<Path> files = Files.walk(dir)) {
-            return files.map(p -> dir.relativize(p).toString()).sorted().toList();
+            return files.map(p -> dir.relativize(p).toString().replace(java.io.File.separatorChar, '/')).sorted().toList();
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

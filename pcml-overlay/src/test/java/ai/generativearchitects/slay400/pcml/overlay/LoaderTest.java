@@ -242,15 +242,21 @@ class LoaderTest {
     }
 
     @Test
-    void aFileThatCannotBeReadIsReportedByItsReasonAndNeverByTheMessageOfTheException(@TempDir Path dir) throws IOException {
+    void aFileThatIsNotUtf8TextIsReportedByItsReasonAndNeverByTheMessageOfTheException(@TempDir Path dir) throws IOException {
         Path folder = Files.createDirectories(dir.resolve("apis/A"));
         Files.writeString(folder.resolve("ORDSTATUS.pcml"), "<pcml version=\"6.0\"><program name=\"ORDSTATUS\"/></pcml>");
         Path overlay = folder.resolve("api.yaml");
         Files.write(overlay, new byte[] {'a', ':', ' ', (byte) 0xFF, (byte) 0xFE, '\n'});
         RepositoryResult invalidText = OverlayLoader.loadRepository(dir);
         assertThat(invalidText.diagnostics()).extracting(Diagnostic::message).containsExactly("Cannot read file as UTF-8 text: MalformedInputException");
-        Files.writeString(overlay, overlay("ORDSTATUS", "/a"));
-        java.nio.file.attribute.PosixFilePermissions.fromString("---------");
+    }
+
+    @Test
+    void aFileWithoutPermissionToReadItIsReportedByItsReason(@TempDir Path dir) throws IOException {
+        org.junit.jupiter.api.Assumptions.assumeTrue(java.nio.file.FileSystems.getDefault().supportedFileAttributeViews().contains("posix"), "no POSIX permissions here");
+        Path folder = Files.createDirectories(dir.resolve("apis/A"));
+        Files.writeString(folder.resolve("ORDSTATUS.pcml"), "<pcml version=\"6.0\"><program name=\"ORDSTATUS\"/></pcml>");
+        Files.writeString(folder.resolve("api.yaml"), overlay("ORDSTATUS", "/a"));
         Path pcml = folder.resolve("ORDSTATUS.pcml");
         Files.setPosixFilePermissions(pcml, java.nio.file.attribute.PosixFilePermissions.fromString("---------"));
         org.junit.jupiter.api.Assumptions.assumeFalse(Files.isReadable(pcml), "the tests run as a user who can read anything");
