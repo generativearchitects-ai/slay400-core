@@ -12,6 +12,8 @@ The generator behind slay400: it reads the PCML definition of an RPG program, me
 
 Licence: Apache-2.0. The slay400 name and logo are not licensed under Apache-2.0; see `docs/assets/README.md`.
 
+Issues are welcome; pull requests from outside the project are not accepted yet: see [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Modules
 
 | Module | Content |
