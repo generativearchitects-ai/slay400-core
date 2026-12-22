@@ -16,7 +16,10 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    # macOS fallback: when the repository variable MACOS_RUNNER holds a label (for example "self-hosted-macos"), the macOS job
+    # runs on that self-hosted runner instead of macos-latest. The owner sets it while GitHub's macOS runners are congested and
+    # clears it afterwards. Never for a pull request from a fork: that code must not run on our machine.
+    runs-on: ${{ matrix.os == 'macos-latest' && vars.MACOS_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.MACOS_RUNNER || matrix.os }}
     name: verify (${{ matrix.os }})
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -60,7 +63,10 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+    # macOS fallback: when the repository variable MACOS_RUNNER holds a label (for example "self-hosted-macos"), the macOS job
+    # runs on that self-hosted runner instead of macos-latest. The owner sets it while GitHub's macOS runners are congested and
+    # clears it afterwards. Never for a pull request from a fork: that code must not run on our machine.
+    runs-on: ${{ matrix.os == 'macos-latest' && vars.MACOS_RUNNER != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.MACOS_RUNNER || matrix.os }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Install script tests (install.sh on Linux and macOS, install.ps1 on all three)
