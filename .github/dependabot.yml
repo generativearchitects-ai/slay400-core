@@ -1,0 +1,25 @@
+# Updates (kickoff 24, decision 177): weekly, for the GitHub Actions the workflows use (each pinned by commit hash, which
+# Dependabot keeps pinned and keeps the version comment of) and for Maven. Dependabot opens pull requests; the owner merges
+# them, a session never does. Grouped so that a week is a few pull requests, not thirty.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directories:
+      - "/"
+      - "/.github/actions/*"
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      github-actions:
+        patterns: ["*"]
+  - package-ecosystem: maven
+    directories:
+      - "/"
+      - "/consumer-check"
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      maven-minor-and-patch:
+        update-types: ["minor", "patch"]
