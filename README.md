@@ -6,6 +6,7 @@
 
 [![security](https://github.com/generativearchitects-ai/slay400-core/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/generativearchitects-ai/slay400-core/actions/workflows/security.yml)
 [![codeql](https://github.com/generativearchitects-ai/slay400-core/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/generativearchitects-ai/slay400-core/actions/workflows/codeql.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/generativearchitects-ai/slay400-core/badge)](https://scorecard.dev/viewer/?uri=github.com/generativearchitects-ai/slay400-core)
 
 Every release is scanned for known vulnerabilities every week; see [SECURITY.md](SECURITY.md) to report one and to find the reports.
 

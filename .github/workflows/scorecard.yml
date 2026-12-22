@@ -3,10 +3,10 @@ name: scorecard
 # OpenSSF Scorecard on main, every week (kickoff 24, decision 177). The results go to the code scanning of the repository
 # and are kept with the run.
 #
-# publish_results is false: with true, the action sends the results to the Scorecard service of the OpenSSF (and needs
-# id-token: write to sign them), which is what makes the public badge work. That sends data to a third party and asks for a
-# token of the run, which the brief rules out unless the owner decides it; see the pull request. To switch it on: set
-# publish_results: true, add id-token: write to the permissions of the job, and add the badge to the README.
+# publish_results is true (owner's decision on the pull request): the action sends the results to the Scorecard service of the
+# OpenSSF, which makes the public badge work, and signs them with the OIDC token of this run (id-token: write); no secret is
+# stored. Scorecard refuses to publish from a workflow that goes beyond what it allows: only the actions used below, no
+# top-level env or defaults. Keep it so.
 
 on:
   branch_protection_rule:
@@ -27,6 +27,7 @@ jobs:
     permissions:
       contents: read
       security-events: write  # the upload of the results to code scanning
+      id-token: write         # signs the results published to the Scorecard service
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -35,7 +36,7 @@ jobs:
         with:
           results_file: results.sarif
           results_format: sarif
-          publish_results: false
+          publish_results: true
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
