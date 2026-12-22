@@ -1,0 +1,107 @@
+name: security
+
+# Vulnerability scan of everything that was released (kickoff 24, decision 177).
+#
+# Every week, and when started by hand, this lists the releases of the repository (not drafts) and scans, for each, what was
+# published: the archive slay400-<version>.tar.gz from the GitHub Release and the artifacts of pcml-bom from Maven Central,
+# each checked against the checksum published with it. It never builds anything: a rebuilt tag says nothing about the files
+# people run. Old releases are scanned and reported too.
+#
+# The run is red only when the NEWEST release has a vulnerability of severity High or Critical for which a fixed version of the
+# component exists (and no exception, .github/vulnerability-exceptions.toml, covers it), or when the tool itself failed. A
+# release cannot be repaired: the answer to a finding is a new release. Nothing here fixes or updates anything.
+#
+# No secret, and no token beyond the one of the run (read-only, to list the releases of this repository). Nothing is uploaded
+# to a third party: the scanner reads public files and downloads a public database.
+
+on:
+  # A change to the scan itself is run before it is merged (a workflow that is not on the default branch cannot be started by
+  # hand, and this is also how its first run is made). Rule 3 applies as always; nothing is uploaded to code scanning.
+  pull_request:
+    paths:
+      - '.github/workflows/security.yml'
+      - '.github/actions/install-grype/**'
+      - '.github/vulnerability-exceptions.toml'
+      - 'scripts/security/**'
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+    inputs:
+      release:
+        description: 'Scan this release only (a tag, for example v0.1.0-alpha.4); empty scans every release'
+        required: false
+        default: ''
+      code_scanning:
+        description: 'Also upload the results to code scanning (always done by the weekly run)'
+        type: boolean
+        required: false
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: security
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Reads the repository and the releases, nothing else. It does not write to code scanning.
+    permissions:
+      contents: read
+    outputs:
+      matrix: ${{ steps.scan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Tests of the scan script
+        run: python3 -I -m unittest discover -s scripts/security
+      - uses: ./.github/actions/install-grype
+      - name: Scan the releases
+        id: scan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ inputs.release }}
+        run: >
+          python3 -I scripts/security/vulnscan.py releases
+          --repo "$GITHUB_REPOSITORY"
+          --out security-report
+          --exceptions .github/vulnerability-exceptions.toml
+          --release "$RELEASE"
+      # The report is kept with the run, also when the run is red.
+      - name: Keep the report with the run
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: security-report
+          path: security-report
+          retention-days: 90
+          if-no-files-found: ignore
+
+  # The only job that writes to code scanning, so the only one with security-events: write. The weekly run always uploads; a
+  # run started by hand uploads only if asked. A scan of a release is attached to the tag of the release (refs/tags/<tag>).
+  # A failure here is shown but does not change the colour of the run: rule 3 is decided by the scan.
+  code-scanning:
+    needs: scan
+    if: ${{ always() && needs.scan.outputs.matrix != '' && (github.event_name == 'schedule' || inputs.code_scanning) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.scan.outputs.matrix) }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: security-report
+          path: security-report
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        continue-on-error: true
+        with:
+          sarif_file: security-report/${{ matrix.sarif }}
+          ref: refs/tags/${{ matrix.tag }}
+          sha: ${{ matrix.sha }}
+          category: ${{ matrix.category }}

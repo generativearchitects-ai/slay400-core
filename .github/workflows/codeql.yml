@@ -1,0 +1,48 @@
+name: codeql
+
+# Static analysis of our own Java code with CodeQL, GitHub's own action (kickoff 24, decision 177): on every pull request, on
+# every push to main, and every week on main. Its own workflow, so that its badge shows CodeQL and not the whole build, and so
+# that the weekly schedule does not start the build. The results go to the code scanning of the repository.
+#
+# Manual build mode: the Maven Wrapper compiles main and test code; nothing is tested, packaged or published.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '41 5 * * 2'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # security-events: write is what lets the analysis upload its results to code scanning; nothing else is written.
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: java-kotlin
+          build-mode: manual
+      - name: Compile
+        run: ./mvnw -B -Dinvoker.skip=true test-compile
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: /language:java-kotlin

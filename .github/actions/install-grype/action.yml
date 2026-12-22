@@ -1,0 +1,25 @@
+name: Install Grype
+description: >
+  Grype (Anchore, Apache-2.0), downloaded from its GitHub release and checked against a SHA-256 written here, in the
+  repository, so that a changed file under the same release is refused. Kickoff 24, decision 177. To change the version, change
+  VERSION and SHA256 together, with the release notes of the new version read (the commit of the tag is in the comment).
+  No token, no login: the vulnerability database is public and is downloaded by the scan itself.
+runs:
+  using: composite
+  steps:
+    - name: Download, check and install
+      shell: bash
+      env:
+        # grype v0.124.0, commit f28c64817b91de352e6ecc6e90303b644c627b70, released 2026-12-17.
+        VERSION: 0.124.0
+        # grype_0.124.0_linux_amd64.tar.gz, from the checksums file of that release.
+        SHA256: eac3d7bfde660dcf286c32da3e470e1dd957fe5fe31bf4b32967587b35fb28fe
+      run: |
+        set -euo pipefail
+        dir="$RUNNER_TEMP/grype"
+        mkdir -p "$dir"
+        curl -fsSL --retry 3 -o "$dir/grype.tar.gz" "https://github.com/anchore/grype/releases/download/v${VERSION}/grype_${VERSION}_linux_amd64.tar.gz"
+        echo "${SHA256}  ${dir}/grype.tar.gz" | sha256sum --check --strict -
+        tar -xzf "$dir/grype.tar.gz" -C "$dir" grype
+        echo "$dir" >> "$GITHUB_PATH"
+        GRYPE_CHECK_FOR_APP_UPDATE=false "$dir/grype" version | head -3
