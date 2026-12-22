@@ -80,7 +80,7 @@
     <junit.version>5.11.4</junit.version>
     <assertj.version>3.27.3</assertj.version>
     <snakeyaml-engine.version>3.2</snakeyaml-engine.version>
-    <json-schema-validator.version>1.5.9</json-schema-validator.version>
+    <json-schema-validator.version>3.0.9</json-schema-validator.version>
     <jackson.version>2.22.4</jackson.version>
     <!-- Plugins of the release profile (kickoff 12), all Apache-2.0. -->
     <maven-source-plugin.version>3.4.0</maven-source-plugin.version>
