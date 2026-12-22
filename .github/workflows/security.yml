@@ -15,6 +15,14 @@ name: security
 # to a third party: the scanner reads public files and downloads a public database.
 
 on:
+  # A change to the scan itself is run before it is merged (a workflow that is not on the default branch cannot be started by
+  # hand, and this is also how its first run is made). Rule 3 applies as always; nothing is uploaded to code scanning.
+  pull_request:
+    paths:
+      - '.github/workflows/security.yml'
+      - '.github/actions/install-grype/**'
+      - '.github/vulnerability-exceptions.toml'
+      - 'scripts/security/**'
   schedule:
     - cron: '17 5 * * 1'
   workflow_dispatch:
