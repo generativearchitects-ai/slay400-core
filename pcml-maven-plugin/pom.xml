@@ -22,7 +22,7 @@
 
   <properties>
     <!-- Apache-2.0. The API of the lowest Maven version the plugin runs on; Maven provides it at run time. -->
-    <maven.api.version>3.9.9</maven.api.version>
+    <maven.api.version>3.10.3</maven.api.version>
     <!-- Apache-2.0. Annotations and the generator of the plugin descriptor. -->
     <maven-plugin-tools.version>3.16.0</maven-plugin-tools.version>
     <!-- Apache-2.0. Runs the integration builds in src/it. -->
