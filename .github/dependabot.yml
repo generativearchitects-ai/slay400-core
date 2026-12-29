@@ -23,3 +23,9 @@ updates:
     groups:
       maven-minor-and-patch:
         update-types: ["minor", "patch"]
+    # The Maven API of the plugin (maven.api.version in pcml-maven-plugin/pom.xml) is also the lowest Maven the plugin
+    # declares it runs on (3.9.9, tested by PluginDescriptorTest). A bump of it is a decision about which Maven the
+    # plugin supports, taken by hand with the test, not a weekly update.
+    ignore:
+      - dependency-name: "org.apache.maven:maven-plugin-api"
+      - dependency-name: "org.apache.maven:maven-core"
