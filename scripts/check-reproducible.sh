@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Builds the artifacts that would be published twice, each time from a clean tree, and compares the checksum of every file.
 # Two builds of the same commit must give the same bytes (project.build.outputTimestamp in pom.xml, kickoff 12).
+# Left out: maven-metadata* and _remote.repositories, which Maven Resolver writes for a local repository and which are not
+# part of what is published; since Maven 3.10 the second starts with a comment line holding the time of the build.
 #
 # Run from anywhere: scripts/check-reproducible.sh [VERSION]. Needs nothing but Java and the Maven Wrapper; it signs nothing
 # and uploads nothing. It installs the modules into your local Maven repository first (the test jars that some modules
@@ -34,8 +36,8 @@ build() {
   # too, empty, so the choice has to be the first one that actually holds a file, not the first that exists.
   local staged
   for staged in target/central-deferred target/central-staging; do
-    if [ -d "$staged" ] && [ -n "$(find "$staged" -type f ! -name 'maven-metadata*' -print -quit)" ]; then
-      (cd "$staged" && find . -type f ! -name 'maven-metadata*' -print0 | sort -z | xargs -0 sha256sum) > "$1"
+    if [ -d "$staged" ] && [ -n "$(find "$staged" -type f ! -name 'maven-metadata*' ! -name '_remote.repositories' -print -quit)" ]; then
+      (cd "$staged" && find . -type f ! -name 'maven-metadata*' ! -name '_remote.repositories' -print0 | sort -z | xargs -0 sha256sum) > "$1"
       return
     fi
   done
