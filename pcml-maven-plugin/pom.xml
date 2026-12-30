@@ -26,7 +26,7 @@
     <!-- Apache-2.0. Annotations and the generator of the plugin descriptor. -->
     <maven-plugin-tools.version>3.16.0</maven-plugin-tools.version>
     <!-- Apache-2.0. Runs the integration builds in src/it. -->
-    <maven-invoker-plugin.version>3.10.1</maven-invoker-plugin.version>
+    <maven-invoker-plugin.version>3.11.0</maven-invoker-plugin.version>
   </properties>
 
   <dependencies>
