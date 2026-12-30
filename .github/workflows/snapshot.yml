@@ -40,7 +40,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          # The branch, not the commit that the run names: no step of this job starts from a value that a run gives. What is
+          # built is checked below to be that commit, and the newest of main.
+          ref: main
 
       - name: Is this a snapshot of the newest commit?
         id: what
@@ -49,7 +51,7 @@ jobs:
         run: |
           version="$(python3 -I -c "import xml.etree.ElementTree as E; print(E.parse('pom.xml').getroot().find('{http://maven.apache.org/POM/4.0.0}version').text)")"
           git fetch --depth=1 origin main
-          if [ "$(git rev-parse FETCH_HEAD)" != "$RUN_SHA" ]; then
+          if [ "$(git rev-parse FETCH_HEAD)" != "$RUN_SHA" ] || [ "$(git rev-parse HEAD)" != "$RUN_SHA" ]; then
             echo "::notice::main has moved on since this build; the run for the newer commit publishes its snapshot."
             echo "publish=false" >> "$GITHUB_OUTPUT"
           elif [[ "$version" != *-SNAPSHOT ]]; then

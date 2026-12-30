@@ -14,7 +14,7 @@ The project was called glow400 until 2026-11-16.
 
 The generator behind slay400: it reads the PCML definition of an RPG program, merges a hand-written overlay, validates the result and emits API contracts (OpenAPI, runtime descriptor, mocks, MCP and more).
 
-**Status: early development.** The call model, the PCML parser, the overlay loader with the API model, the codec and the static validation exist so far. Nothing here is released.
+**Status: pre-release.** The generator is complete for the first release: the modules below read PCML and the overlay, validate, emit OpenAPI, the runtime descriptor and mocks, pack and compare bundles, and run from the command line, as a Maven plugin and as an installable archive. It is published only as pre-releases (`0.1.0-alpha.N`, see the [Releases](https://github.com/generativearchitects-ai/slay400-core/releases)); there is no stable release yet, and until `0.1.0` is out, what a pre-release holds may still change.
 
 Licence: Apache-2.0. The slay400 name and logo are not licensed under Apache-2.0; see `docs/assets/README.md`.
 
@@ -147,14 +147,14 @@ iwr https://raw.githubusercontent.com/generativearchitects-ai/slay400-core/main/
 ```
 
 With no version, both scripts install the latest stable release; if there is none yet, the newest release that is
-not a draft (which may be a pre-release), printing one line saying so. An explicit version skips that lookup:
+not a draft (which may be a pre-release), printing one line saying so. An explicit version, as a release is named on the [Releases](https://github.com/generativearchitects-ai/slay400-core/releases) page without its `v`, skips that lookup (replace `<version>`):
 
 ```
-curl -fsSL https://raw.githubusercontent.com/generativearchitects-ai/slay400-core/main/install.sh | sh -s -- 0.1.0-alpha.1
+curl -fsSL https://raw.githubusercontent.com/generativearchitects-ai/slay400-core/main/install.sh | sh -s -- <version>
 ```
 
 ```powershell
-iwr https://raw.githubusercontent.com/generativearchitects-ai/slay400-core/main/install.ps1 -OutFile install.ps1; .\install.ps1 -Version 0.1.0-alpha.1
+iwr https://raw.githubusercontent.com/generativearchitects-ai/slay400-core/main/install.ps1 -OutFile install.ps1; .\install.ps1 -Version <version>
 ```
 
 Both scripts also take an install folder (default: `~/.slay400`) and an `uninstall` option; run them with `--help`
